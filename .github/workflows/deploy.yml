@@ -1,0 +1,57 @@
+name: CD - Deploy to Cloud Run
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Google Auth
+        id: auth
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
+
+      - name: Authorize Docker
+        run: |
+          gcloud auth configure-docker asia-northeast1-docker.pkg.dev
+
+      - name: Build and Push Container
+        run: |
+          IMAGE_NAME="asia-northeast1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/cloudrun-repos/hyrule-compendium:${{ github.sha }}"
+          docker build -t "$IMAGE_NAME" .
+          docker push "$IMAGE_NAME"
+          echo "IMAGE_NAME=$IMAGE_NAME" >> $GITHUB_ENV
+
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@251330ba9a8a34bfbc1622895f42e1d53fd14522 # v2.7.6
+        with:
+          service: hyrule-compendium
+          image: ${{ env.IMAGE_NAME }}
+          region: asia-northeast1
+          env_vars: |
+            NEXT_PUBLIC_GCS_URL=${{ secrets.NEXT_PUBLIC_GCS_URL }}
+
+      - name: Sync Images to GCS
+        run: |
+          # Only sync if the bucket name is provided
+          if [ -n "${{ secrets.GCS_BUCKET_NAME }}" ]; then
+            chmod +x ./scripts/sync-images-gcs.sh
+            ./scripts/sync-images-gcs.sh ${{ secrets.GCS_BUCKET_NAME }}
+          fi
