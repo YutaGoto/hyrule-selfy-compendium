@@ -28,7 +28,7 @@
     "@chromatic-com/playwright": "1.0.0",
     "@playwright/test": "1.62.1",
     "@storybook/addon-essentials": "8.6.17",
-    "@storybook/addon-interactions": "8.6.17",
+    "@storybook/addon-interactions": "8.6.19",
     "@storybook/addon-links": "8.6.17",
     "@storybook/addon-onboarding": "8.6.17",
     "@storybook/blocks": "8.6.17",
